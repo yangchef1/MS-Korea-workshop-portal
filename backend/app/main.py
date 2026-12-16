@@ -10,6 +10,7 @@ from app.api import admin_subscriptions, auth, templates, workshops
 from app.config import settings
 from app.exceptions import AppError
 from app.middleware.auth import AuthMiddleware
+from app.middleware.security_headers import SecurityHeadersMiddleware
 from app.utils.logging import configure_logging
 
 configure_logging(log_format=settings.log_format, log_level=settings.log_level)
@@ -71,6 +72,8 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+# 마지막에 등록한 미들웨어가 가장 바깥에서 실행된다 (401/403, CORS 응답에도 헤더 적용).
+app.add_middleware(SecurityHeadersMiddleware)
 
 app.include_router(auth.router, prefix="/api", tags=["Auth"])
 app.include_router(workshops.router, prefix="/api", tags=["Workshops"])
