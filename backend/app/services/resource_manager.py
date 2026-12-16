@@ -803,6 +803,57 @@ def get_resource_manager_service() -> ResourceManagerService:
 resource_manager_service = get_resource_manager_service()
 
 
+_BICEP_COMPILE_TIMEOUT_SECONDS = 120
+
+# 업로드된 Bicep은 임시 폴더에 단일 파일로 컴파일되므로 로컬 파일을 참조하는 정상 사용
+# 사례가 없다. load* 함수와 로컬 module/import 경로는 상대 경로(../)로 서버의 임의 파일을
+# 읽어 ARM 결과에 포함시킬 수 있으므로 거부한다.
+# 레지스트리 모듈은 Microsoft 공개 레지스트리(MCR)만 허용한다. 그 밖의 br:/ts: 참조는
+# 사용자가 지정한 호스트로 서버가 요청을 보내게 되므로(SSRF) 거부한다.
+_REGISTRY_REFERENCE = r"(?:br|ts)[:/]"
+_ALLOWED_REGISTRY_REFERENCE = r"br/public:|br:mcr\.microsoft\.com/"
+_BLOCKED_BICEP_PATTERNS: tuple[tuple[re.Pattern[str], str], ...] = (
+    (
+        re.compile(
+            r"\bload(?:TextContent|JsonContent|YamlContent|FileAsBase64|DirectoryFileInfo)\b"
+            r"|\bload[A-Z]\w*\s*\("
+        ),
+        "file loading functions (load*)",
+    ),
+    (
+        re.compile(rf"\bmodule\s+[A-Za-z_]\w*\s+'(?!{_REGISTRY_REFERENCE})"),
+        "local module references",
+    ),
+    (re.compile(rf"\bfrom\s+'(?!{_REGISTRY_REFERENCE})"), "local import statements"),
+    (
+        re.compile(
+            rf"'(?!{_ALLOWED_REGISTRY_REFERENCE}){_REGISTRY_REFERENCE}", re.IGNORECASE
+        ),
+        "registry references outside MCR",
+    ),
+)
+
+
+def _validate_bicep_source(bicep_content: str) -> None:
+    """컴파일 전에 서버 파일을 읽는 구문과 MCR 외 레지스트리 참조가 없는지 검사한다.
+
+    Args:
+        bicep_content: Bicep 템플릿 소스 코드.
+
+    Raises:
+        BicepCompilationError: 허용되지 않는 구문이 포함된 경우.
+    """
+    from app.exceptions import BicepCompilationError
+
+    for pattern, label in _BLOCKED_BICEP_PATTERNS:
+        if pattern.search(bicep_content):
+            raise BicepCompilationError(
+                f"Bicep template contains {label}, which are not allowed. "
+                "Upload a single template file; only modules from the Microsoft "
+                "public registry (br/public:, br:mcr.microsoft.com/) can be referenced."
+            )
+
+
 async def compile_bicep_to_arm(bicep_content: str) -> str:
     """Bicep 템플릿을 ARM JSON 문자열로 컴파일한다.
 
@@ -821,6 +872,8 @@ async def compile_bicep_to_arm(bicep_content: str) -> str:
     """
     from app.exceptions import BicepCompilationError
 
+    _validate_bicep_source(bicep_content)
+
     tmp_dir = tempfile.mkdtemp(prefix="bicep_")
     bicep_file = os.path.join(tmp_dir, "template.bicep")
     arm_file = os.path.join(tmp_dir, "template.json")
@@ -835,7 +888,14 @@ async def compile_bicep_to_arm(bicep_content: str) -> str:
             stdout=asyncio.subprocess.PIPE,
             stderr=asyncio.subprocess.PIPE,
         )
-        _, stderr = await process.communicate()
+        try:
+            _, stderr = await asyncio.wait_for(
+                process.communicate(), timeout=_BICEP_COMPILE_TIMEOUT_SECONDS
+            )
+        except asyncio.TimeoutError:
+            process.kill()
+            await process.wait()
+            raise BicepCompilationError("Bicep compilation timed out")
 
         if process.returncode != 0:
             error_msg = stderr.decode("utf-8", errors="replace").strip()
