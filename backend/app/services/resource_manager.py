@@ -341,6 +341,11 @@ class ResourceManagerService:
             return False
         except Exception:
             # Cannot determine — assume it still exists to be safe
+            logger.warning(
+                "Failed to check resource group %s; assuming it exists",
+                name,
+                exc_info=True,
+            )
             return True
 
     async def assign_rbac_role(
@@ -833,6 +838,42 @@ _BLOCKED_BICEP_PATTERNS: tuple[tuple[re.Pattern[str], str], ...] = (
     ),
 )
 
+_BICEP_SOURCE_FILENAME = "template.bicep"
+_MAX_BICEP_DIAGNOSTICS = 10
+# 예: /tmp/bicep_x/template.bicep(3,5) : Error BCP018: Expected ... [https://aka.ms/...]
+_BICEP_DIAGNOSTIC_PATTERN = re.compile(
+    r"^(?P<path>.+?)\((?P<line>\d+),(?P<col>\d+)\)\s*:\s*Error\s+(?P<code>\S+):\s*"
+    r"(?P<message>.*?)(?:\s*\[https?://[^\]]*\])?$"
+)
+
+
+def _summarize_bicep_errors(stderr_text: str) -> str:
+    """Bicep stderr에서 업로드 파일의 오류만 추려 서버 경로 없이 요약한다.
+
+    Args:
+        stderr_text: bicep build 표준 오류 출력.
+
+    Returns:
+        클라이언트에 반환할 오류 요약 메시지.
+    """
+    diagnostics = []
+    for line in stderr_text.splitlines():
+        match = _BICEP_DIAGNOSTIC_PATTERN.match(line.strip())
+        if not match or os.path.basename(match["path"]) != _BICEP_SOURCE_FILENAME:
+            continue
+        diagnostics.append(
+            f"Line {match['line']}, Col {match['col']}: "
+            f"{match['code']}: {match['message']}"
+        )
+
+    if not diagnostics:
+        return "Bicep compilation failed. Check the template syntax."
+
+    summary = "; ".join(diagnostics[:_MAX_BICEP_DIAGNOSTICS])
+    if len(diagnostics) > _MAX_BICEP_DIAGNOSTICS:
+        summary += f" (and {len(diagnostics) - _MAX_BICEP_DIAGNOSTICS} more)"
+    return f"Bicep compilation failed: {summary}"
+
 
 def _validate_bicep_source(bicep_content: str) -> None:
     """컴파일 전에 서버 파일을 읽는 구문과 MCR 외 레지스트리 참조가 없는지 검사한다.
@@ -875,7 +916,7 @@ async def compile_bicep_to_arm(bicep_content: str) -> str:
     _validate_bicep_source(bicep_content)
 
     tmp_dir = tempfile.mkdtemp(prefix="bicep_")
-    bicep_file = os.path.join(tmp_dir, "template.bicep")
+    bicep_file = os.path.join(tmp_dir, _BICEP_SOURCE_FILENAME)
     arm_file = os.path.join(tmp_dir, "template.json")
 
     try:
@@ -899,9 +940,9 @@ async def compile_bicep_to_arm(bicep_content: str) -> str:
 
         if process.returncode != 0:
             error_msg = stderr.decode("utf-8", errors="replace").strip()
-            raise BicepCompilationError(
-                f"Bicep compilation failed: {error_msg}"
-            )
+            # stderr 원문(서버 경로 포함)은 로그에만 남긴다.
+            logger.warning("Bicep compilation failed: %s", error_msg)
+            raise BicepCompilationError(_summarize_bicep_errors(error_msg))
 
         with open(arm_file, "r", encoding="utf-8") as f:
             arm_json = f.read()
@@ -915,9 +956,9 @@ async def compile_bicep_to_arm(bicep_content: str) -> str:
     except BicepCompilationError:
         raise
     except Exception as e:
-        logger.error("Bicep compilation error: %s", e)
+        logger.exception("Unexpected error during Bicep compilation")
         raise BicepCompilationError(
-            f"Unexpected error during Bicep compilation: {e}"
+            "Unexpected error during Bicep compilation"
         ) from e
     finally:
         shutil.rmtree(tmp_dir, ignore_errors=True)

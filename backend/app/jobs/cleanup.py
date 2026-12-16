@@ -346,7 +346,7 @@ async def _close_service_clients() -> None:
         try:
             await close_fn()
         except Exception:
-            pass
+            logger.warning("Failed to close Azure SDK client", exc_info=True)
 
 
 if __name__ == "__main__":

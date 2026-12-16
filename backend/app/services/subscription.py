@@ -75,7 +75,7 @@ class SubscriptionService:
                 try:
                     client.close()
                 except Exception:
-                    pass
+                    logger.warning("Failed to close SubscriptionClient", exc_info=True)
 
         return await asyncio.to_thread(_list_subscriptions)
 

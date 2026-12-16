@@ -153,8 +153,9 @@ class EntraIDService:
                     "Directory.ReadWrite.All 권한이 필요합니다."
                 )
 
+            # 원문 오류는 로그에만 남기고 응답에는 Graph 오류 코드만 포함한다.
             raise UserCreationError(
-                f"사용자 '{alias}' 생성 실패: {e}",
+                f"사용자 '{alias}' 생성 실패 ({error_code or type(e).__name__})",
                 user_alias=alias,
             )
 
@@ -273,7 +274,8 @@ class EntraIDService:
                     "Failed to delete user %s: %s", user_principal_name, e,
                 )
                 raise UserDeletionError(
-                    f"Failed to delete user '{user_principal_name}': {e}",
+                    f"Failed to delete user '{user_principal_name}' "
+                    f"({error_code or type(e).__name__})",
                     user_id=user_principal_name,
                 )
 
@@ -344,7 +346,7 @@ class EntraIDService:
                 )
             logger.error("Failed to enable user %s: %s", user_id, e)
             raise UserCreationError(
-                f"사용자 '{user_id}' 활성화 실패: {e}",
+                f"사용자 '{user_id}' 활성화 실패 ({error_code or type(e).__name__})",
                 user_alias=user_id,
             )
 

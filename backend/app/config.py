@@ -212,6 +212,9 @@ class Settings(BaseSettings):
     log_format: str = "text"
     log_level: str = "INFO"
 
+    # API 문서(/docs, /redoc, /openapi.json) 노출 여부. 운영에서는 끈다 (로컬 개발에서만 true).
+    enable_api_docs: bool = False
+
     # Azure SDK retry
     azure_retry_total: int = 3
     azure_retry_backoff_factor: float = 1.0

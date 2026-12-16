@@ -196,7 +196,7 @@ npm run dev
 
 - Backend API: http://localhost:8000
 - Frontend: http://localhost:5173
-- API Docs: http://localhost:8000/docs
+- API Docs: http://localhost:8000/docs (requires `ENABLE_API_DOCS=true` in `backend/.env`; disabled in deployed environments)
 
 ### 7. Run Application
 

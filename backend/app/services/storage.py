@@ -1053,6 +1053,11 @@ def _decompress_json(encoded: str | None) -> dict | list | None:
         try:
             return json.loads(encoded)
         except Exception:
+            logger.warning(
+                "Failed to decode compressed JSON field (length=%d)",
+                len(encoded),
+                exc_info=True,
+            )
             return None
 
 

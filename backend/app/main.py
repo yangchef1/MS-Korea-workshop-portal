@@ -1,12 +1,10 @@
 """Azure Workshop Management Portal FastAPI 애플리케이션."""
 import logging
 from contextlib import asynccontextmanager
-from pathlib import Path
 
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, JSONResponse
-from fastapi.staticfiles import StaticFiles
+from fastapi.responses import JSONResponse
 
 from app.api import admin_subscriptions, auth, templates, workshops
 from app.config import settings
@@ -17,9 +15,6 @@ from app.utils.logging import configure_logging
 configure_logging(log_format=settings.log_format, log_level=settings.log_level)
 
 logger = logging.getLogger(__name__)
-
-# SPA 정적 파일 경로
-STATIC_DIR = Path(__file__).parent.parent.parent / "static"
 
 # CORS 허용 오리진: 환경변수에서 콤마 구분 파싱 + 로컬 개발용 기본값
 _LOCAL_ORIGINS = [
@@ -52,16 +47,20 @@ async def lifespan(app: FastAPI):
         from app.services.storage import storage_service
         await storage_service.table_service_client.close()
     except Exception:
-        pass
+        logger.warning("Failed to close Table Storage client", exc_info=True)
 
     logger.info("Shutting down application")
 
 
+# API 문서(/docs, /redoc, /openapi.json)는 ENABLE_API_DOCS=true인 로컬 개발에서만 노출한다.
 app = FastAPI(
     title=settings.app_name,
     version=settings.app_version,
     description="Azure Workshop Management Portal",
     lifespan=lifespan,
+    docs_url="/docs" if settings.enable_api_docs else None,
+    redoc_url="/redoc" if settings.enable_api_docs else None,
+    openapi_url="/openapi.json" if settings.enable_api_docs else None,
 )
 
 app.add_middleware(AuthMiddleware)
@@ -121,48 +120,30 @@ async def generic_exception_handler(request: Request, exc: Exception):
 async def health_check():
     """헬스 체크 엔드포인트.
 
-    애플리케이션 상태와 의존 서비스(인증, Table Storage) 연결을 확인한다.
+    의존 서비스(인증, Table Storage) 연결을 확인한다.
+    인증 없이 공개되므로 상태값만 반환하고, 실패 원인은 로그에만 남긴다.
     """
-    dependencies: dict = {}
+    all_ok = True
 
     # Azure credential check
     try:
         from app.services.credential import get_azure_credential
 
         get_azure_credential()
-        dependencies["azure_credential"] = "ok"
-    except Exception as e:
-        dependencies["azure_credential"] = f"error: {type(e).__name__}"
+    except Exception:
+        all_ok = False
+        logger.warning("Health check: Azure credential unavailable", exc_info=True)
 
     # Table Storage connectivity check
     try:
         from app.services.storage import storage_service
 
         await storage_service.list_all_workshops()
-        dependencies["table_storage"] = "ok"
-    except Exception as e:
-        dependencies["table_storage"] = f"error: {type(e).__name__}"
+    except Exception:
+        all_ok = False
+        logger.warning("Health check: Table Storage unreachable", exc_info=True)
 
-    all_ok = all(v == "ok" for v in dependencies.values())
-
-    return {
-        "status": "healthy" if all_ok else "degraded",
-        "app": settings.app_name,
-        "version": settings.app_version,
-        "dependencies": dependencies,
-    }
-
-
-if STATIC_DIR.exists():
-    app.mount("/assets", StaticFiles(directory=STATIC_DIR / "assets"), name="assets")
-    
-    @app.get("/{full_path:path}")
-    async def serve_spa(request: Request, full_path: str):
-        """비-API 경로에 대해 SPA index.html을 제공한다."""
-        file_path = STATIC_DIR / full_path
-        if file_path.is_file():
-            return FileResponse(file_path)
-        return FileResponse(STATIC_DIR / "index.html")
+    return {"status": "healthy" if all_ok else "degraded"}
 
 
 UVICORN_LOG_CONFIG = {

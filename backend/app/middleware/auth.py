@@ -12,13 +12,6 @@ logger = logging.getLogger(__name__)
 
 PUBLIC_PATH_PREFIXES = (
     "/health",
-    "/static",
-    "/assets",
-    "/favicon.ico",
-    "/vite.svg",
-    "/docs",
-    "/openapi.json",
-    "/redoc",
 )
 
 
