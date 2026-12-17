@@ -1,0 +1,71 @@
+# =============================================================================
+# CodeQL — Static Analysis (SDL)
+# =============================================================================
+# Scans the Python backend and the TypeScript frontend on every PR and push to
+# main/dev, plus a weekly scheduled run. Findings are uploaded to the
+# repository's Security > Code scanning tab, and the job fails when any
+# high or critical severity finding is present.
+
+name: CodeQL
+
+on:
+  push:
+    branches: [main, dev]
+  pull_request:
+    branches: [main, dev]
+  schedule:
+    - cron: "0 18 * * 0" # Weekly, Monday 03:00 KST
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+
+jobs:
+  analyze:
+    name: Analyze (${{ matrix.language }})
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: read
+      security-events: write
+    strategy:
+      fail-fast: false
+      matrix:
+        language: [python, javascript-typescript]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Initialize CodeQL
+        uses: github/codeql-action/init@v4
+        with:
+          languages: ${{ matrix.language }}
+          build-mode: none
+          queries: security-extended
+
+      - name: Analyze
+        uses: github/codeql-action/analyze@v4
+        with:
+          category: "/language:${{ matrix.language }}"
+          output: sarif-results
+
+      # security-severity >= 7.0 is High (7.0–8.9) or Critical (9.0+).
+      - name: Fail on high or critical findings
+        run: |
+          FINDINGS=$(jq -r '
+            .runs[]
+            | ([.tool.driver.rules[]?, .tool.extensions[]?.rules[]?]
+               | map({key: .id, value: ((.properties["security-severity"] // "0") | tonumber)})
+               | from_entries) as $severity
+            | .results[]
+            | select(($severity[.ruleId] // 0) >= 7.0)
+            | "\(.ruleId) \(.locations[0].physicalLocation.artifactLocation.uri):\(.locations[0].physicalLocation.region.startLine)"
+          ' sarif-results/*.sarif)
+          if [ -n "$FINDINGS" ]; then
+            echo "::error::CodeQL found high or critical severity issues"
+            echo "$FINDINGS"
+            exit 1
+          fi
+          echo "No high or critical severity findings."
