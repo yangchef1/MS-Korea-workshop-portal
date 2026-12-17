@@ -6,6 +6,12 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 # 브라우저가 이후 요청도 HTTPS로만 보내도록 HSTS를 1년간 적용한다.
 SECURITY_HEADERS = {
     "Strict-Transport-Security": "max-age=31536000; includeSubDomains",
+    "X-Content-Type-Options": "nosniff",
+}
+
+# API 응답(참가자 계정 정보 CSV 포함)이 브라우저나 프록시에 캐시되지 않도록 한다.
+API_HEADERS = {
+    "Cache-Control": "no-store",
 }
 
 
@@ -24,10 +30,14 @@ class SecurityHeadersMiddleware:
             await self.app(scope, receive, send)
             return
 
+        extra_headers = dict(SECURITY_HEADERS)
+        if scope["path"].startswith("/api/"):
+            extra_headers.update(API_HEADERS)
+
         async def send_with_security_headers(message: Message) -> None:
             if message["type"] == "http.response.start":
                 headers = MutableHeaders(scope=message)
-                for name, value in SECURITY_HEADERS.items():
+                for name, value in extra_headers.items():
                     headers.setdefault(name, value)
             await send(message)
 

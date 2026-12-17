@@ -77,6 +77,28 @@ jobs:
           path: ${{ runner.temp }}/sbom/_manifest
           retention-days: 90
 
+      # OpenAPI spec for URSA scanning (upload to msswagger). /openapi.json is
+      # disabled in deployed environments, so the spec is generated from the image.
+      - name: Export OpenAPI spec
+        run: |
+          FQDN=$(az containerapp show \
+            --name ${{ env.CONTAINER_APP_NAME }} \
+            --resource-group ${{ env.RESOURCE_GROUP }} \
+            --query "properties.configuration.ingress.fqdn" \
+            -o tsv)
+          docker run --rm \
+            -v "$PWD/backend/scripts:/scripts:ro" \
+            ${{ env.GHCR_IMAGE }}:${{ github.sha }} \
+            python /scripts/export_openapi.py --server-url "https://${FQDN}" \
+            > "$RUNNER_TEMP/openapi.json"
+
+      - name: Upload OpenAPI spec
+        uses: actions/upload-artifact@v4
+        with:
+          name: openapi-${{ inputs.environment }}-${{ github.sha }}
+          path: ${{ runner.temp }}/openapi.json
+          retention-days: 90
+
       - name: Update Container App
         run: |
           az containerapp update \
