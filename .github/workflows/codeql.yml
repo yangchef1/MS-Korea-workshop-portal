@@ -52,20 +52,21 @@ jobs:
           output: sarif-results
 
       # security-severity >= 7.0 is High (7.0–8.9) or Critical (9.0+).
+      # Only the count is printed: workflow logs of this public repository are
+      # visible to everyone, while code scanning alerts are restricted.
       - name: Fail on high or critical findings
         run: |
-          FINDINGS=$(jq -r '
-            .runs[]
-            | ([.tool.driver.rules[]?, .tool.extensions[]?.rules[]?]
-               | map({key: .id, value: ((.properties["security-severity"] // "0") | tonumber)})
-               | from_entries) as $severity
-            | .results[]
-            | select(($severity[.ruleId] // 0) >= 7.0)
-            | "\(.ruleId) \(.locations[0].physicalLocation.artifactLocation.uri):\(.locations[0].physicalLocation.region.startLine)"
+          COUNT=$(jq -s '
+            [.[].runs[]
+             | ([.tool.driver.rules[]?, .tool.extensions[]?.rules[]?]
+                | map({key: .id, value: ((.properties["security-severity"] // "0") | tonumber)})
+                | from_entries) as $severity
+             | .results[]
+             | select(($severity[.ruleId] // 0) >= 7.0)]
+            | length
           ' sarif-results/*.sarif)
-          if [ -n "$FINDINGS" ]; then
-            echo "::error::CodeQL found high or critical severity issues"
-            echo "$FINDINGS"
+          if [ "$COUNT" -gt 0 ]; then
+            echo "::error::CodeQL found $COUNT high or critical severity issue(s). See Security > Code scanning for details."
             exit 1
           fi
           echo "No high or critical severity findings."
