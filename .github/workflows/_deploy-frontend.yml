@@ -74,6 +74,34 @@ jobs:
           npm ci
           npm run build
 
+      # SPDX SBOM for the bundle (npm packages from package-lock.json, file
+      # hashes of frontend/dist). The manifest is written outside frontend/dist
+      # so it is not published on the site.
+      - name: Generate SBOM (SPDX)
+        env:
+          SBOM_TOOL_VERSION: v4.1.5
+          SBOM_TOOL_SHA256: bf5d4f99bc98c119d549d08fc02ae92598a7a42772f17317c01031a92632e05b
+        run: |
+          curl -sSLo "$RUNNER_TEMP/sbom-tool" \
+            "https://github.com/microsoft/sbom-tool/releases/download/${SBOM_TOOL_VERSION}/sbom-tool-linux-x64"
+          echo "${SBOM_TOOL_SHA256}  $RUNNER_TEMP/sbom-tool" | sha256sum -c -
+          chmod +x "$RUNNER_TEMP/sbom-tool"
+          "$RUNNER_TEMP/sbom-tool" generate \
+            -b frontend/dist \
+            -bc frontend \
+            -m "$RUNNER_TEMP/sbom" \
+            -pn workshop-portal-frontend \
+            -pv "${{ github.sha }}" \
+            -ps Microsoft \
+            -nsb "https://github.com/${{ github.repository }}"
+
+      - name: Upload SBOM
+        uses: actions/upload-artifact@v4
+        with:
+          name: sbom-frontend-${{ inputs.environment }}-${{ github.sha }}
+          path: ${{ runner.temp }}/sbom/_manifest
+          retention-days: 90
+
       # Read the deployment token at deploy time instead of storing it as a
       # long-lived GitHub secret. Resetting the token in Azure is enough to rotate it.
       - name: Get SWA deployment token

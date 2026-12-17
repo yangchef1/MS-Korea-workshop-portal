@@ -49,6 +49,34 @@ jobs:
           docker build -t $IMAGE -f Dockerfile .
           docker push $IMAGE
 
+      # SPDX SBOM for the image (OS packages from the image layers, Python
+      # packages from backend/requirements.txt, file hashes of backend/app).
+      - name: Generate SBOM (SPDX)
+        env:
+          SBOM_TOOL_VERSION: v4.1.5
+          SBOM_TOOL_SHA256: bf5d4f99bc98c119d549d08fc02ae92598a7a42772f17317c01031a92632e05b
+        run: |
+          curl -sSLo "$RUNNER_TEMP/sbom-tool" \
+            "https://github.com/microsoft/sbom-tool/releases/download/${SBOM_TOOL_VERSION}/sbom-tool-linux-x64"
+          echo "${SBOM_TOOL_SHA256}  $RUNNER_TEMP/sbom-tool" | sha256sum -c -
+          chmod +x "$RUNNER_TEMP/sbom-tool"
+          "$RUNNER_TEMP/sbom-tool" generate \
+            -b backend/app \
+            -bc backend \
+            -di "${{ env.GHCR_IMAGE }}:${{ github.sha }}" \
+            -m "$RUNNER_TEMP/sbom" \
+            -pn workshop-backend \
+            -pv "${{ github.sha }}" \
+            -ps Microsoft \
+            -nsb "https://github.com/${{ github.repository }}"
+
+      - name: Upload SBOM
+        uses: actions/upload-artifact@v4
+        with:
+          name: sbom-backend-${{ inputs.environment }}-${{ github.sha }}
+          path: ${{ runner.temp }}/sbom/_manifest
+          retention-days: 90
+
       - name: Update Container App
         run: |
           az containerapp update \
