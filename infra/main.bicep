@@ -160,6 +160,5 @@ output storageAccountNameOutput string = storage.outputs.storageAccountName
 output containerAppFqdn string = containerApps.outputs.fqdn
 output backendUrl string = 'https://${containerApps.outputs.fqdn}'
 output swaDefaultHostname string = swa.outputs.defaultHostname
-output swaDeploymentToken string = swa.outputs.deploymentToken
 output cleanupJobName string = containerApps.outputs.cleanupJobName
 output provisionJobName string = containerApps.outputs.provisionJobName

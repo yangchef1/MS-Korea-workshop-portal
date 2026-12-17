@@ -162,7 +162,6 @@ AZURE_DOMAIN=yourdomain.onmicrosoft.com
 AZURE_SUBSCRIPTION_ID=your-subscription-id
 TABLE_STORAGE_ACCOUNT=your-storage-account
 USE_AZURE_CLI_CREDENTIAL=true  # For local development
-SESSION_SECRET_KEY=your-secret-key
 ```
 
 **Frontend:**

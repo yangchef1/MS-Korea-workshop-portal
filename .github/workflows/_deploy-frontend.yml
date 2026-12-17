@@ -33,10 +33,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      # Always resolve the backend FQDN from Azure to avoid stale URLs
-      # when CAE is recreated (e.g. VNet integration changes).
+      # Always logs in: needed to read the SWA deployment token below, and to
+      # resolve the backend FQDN from Azure when it is not passed from infra
+      # (avoids stale URLs when CAE is recreated, e.g. VNet integration changes).
       - name: Azure Login (OIDC)
-        if: inputs.api_base_url == ''
         uses: azure/login@v2
         with:
           client-id: ${{ secrets.AZURE_SP_CLIENT_ID }}
@@ -74,10 +74,23 @@ jobs:
           npm ci
           npm run build
 
+      # Read the deployment token at deploy time instead of storing it as a
+      # long-lived GitHub secret. Resetting the token in Azure is enough to rotate it.
+      - name: Get SWA deployment token
+        id: swa-token
+        run: |
+          TOKEN=$(az staticwebapp secrets list \
+            --name swa-workshop-${{ inputs.environment }} \
+            --resource-group rg-workshop-portal-${{ inputs.environment }} \
+            --query "properties.apiKey" \
+            -o tsv)
+          echo "::add-mask::$TOKEN"
+          echo "token=$TOKEN" >> $GITHUB_OUTPUT
+
       - name: Deploy to SWA
         uses: azure/static-web-apps-deploy@v1
         with:
-          azure_static_web_apps_api_token: ${{ secrets.SWA_DEPLOYMENT_TOKEN }}
+          azure_static_web_apps_api_token: ${{ steps.swa-token.outputs.token }}
           repo_token: ${{ secrets.GITHUB_TOKEN }}
           action: upload
           app_location: frontend/dist

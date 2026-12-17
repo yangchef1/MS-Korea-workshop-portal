@@ -29,8 +29,6 @@ class Settings(BaseSettings):
     # CORS: comma-separated production origins (local origins added automatically)
     allowed_origins: str = ""
 
-    session_secret_key: str = "change-this-secret-key-in-production"
-
     table_storage_account: str = "workshopstorage"
 
     use_azure_cli_credential: bool = False

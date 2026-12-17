@@ -36,6 +36,5 @@ resource swa 'Microsoft.Web/staticSites@2023-12-01' = {
 // ---------------------------------------------------------------------------
 output defaultHostname string = swa.properties.defaultHostname
 output swaName string = swa.name
-
-#disable-next-line outputs-should-not-contain-secrets
-output deploymentToken string = swa.listSecrets().properties.apiKey
+// The deployment token is intentionally not exported: outputs are stored in the
+// deployment history. CI reads it at deploy time via `az staticwebapp secrets list`.
