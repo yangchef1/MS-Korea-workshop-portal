@@ -66,6 +66,7 @@ import {
 } from "@/components/ui/dialog"
 import useCustomToast from "@/hooks/useCustomToast"
 import useAuth from "@/hooks/useAuth"
+import { toSafeHttpUrl } from "@/lib/utils"
 import {
   Collapsible,
   CollapsibleContent,
@@ -521,6 +522,8 @@ function SurveyTab({ workshopId, surveyUrl }: { workshopId: string; surveyUrl?: 
   const [urlInput, setUrlInput] = useState(surveyUrl || "")
   const [isSaved, setIsSaved] = useState(!!surveyUrl)
   const [isEditing, setIsEditing] = useState(!surveyUrl)
+  // http(s)가 아닌 URL(javascript: 등)은 링크로 만들지 않는다.
+  const safeSurveyUrl = toSafeHttpUrl(urlInput)
 
   const updateUrlMutation = useMutation({
     mutationFn: (url: string) => workshopApi.updateSurveyUrl(workshopId, url),
@@ -589,15 +592,19 @@ function SurveyTab({ workshopId, surveyUrl }: { workshopId: string; surveyUrl?: 
             </div>
           ) : (
             <div className="flex items-center gap-2 text-sm min-w-0 overflow-hidden">
-              <a
-                href={urlInput}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="text-primary hover:underline flex items-center gap-1 min-w-0 overflow-hidden"
-              >
-                <ExternalLink className="h-3 w-3 flex-shrink-0" />
-                <span className="truncate">{urlInput}</span>
-              </a>
+              {safeSurveyUrl ? (
+                <a
+                  href={safeSurveyUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-primary hover:underline flex items-center gap-1 min-w-0 overflow-hidden"
+                >
+                  <ExternalLink className="h-3 w-3 flex-shrink-0" />
+                  <span className="truncate">{urlInput}</span>
+                </a>
+              ) : (
+                <span className="truncate text-muted-foreground min-w-0">{urlInput}</span>
+              )}
               <Button variant="ghost" size="sm" className="flex-shrink-0" onClick={copyToClipboard}>
                 <Copy className="h-3 w-3" />
               </Button>
