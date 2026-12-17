@@ -9,22 +9,22 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root'
-import { Route as LoginRouteImport } from './routes/login'
 import { Route as LayoutRouteImport } from './routes/_layout'
+import { Route as LoginRouteImport } from './routes/login'
 import { Route as LayoutIndexRouteImport } from './routes/_layout/index'
-import { Route as LayoutUsersRouteImport } from './routes/_layout/users'
-import { Route as LayoutTemplatesRouteImport } from './routes/_layout/templates'
 import { Route as LayoutSubscriptionsRouteImport } from './routes/_layout/subscriptions'
-import { Route as LayoutWorkshopsCreateRouteImport } from './routes/_layout/workshops/create'
+import { Route as LayoutTemplatesRouteImport } from './routes/_layout/templates'
+import { Route as LayoutUsersRouteImport } from './routes/_layout/users'
 import { Route as LayoutWorkshopsWorkshopIdRouteImport } from './routes/_layout/workshops/$workshopId'
+import { Route as LayoutWorkshopsCreateRouteImport } from './routes/_layout/workshops/create'
 
+const LayoutRoute = LayoutRouteImport.update({
+  id: '/_layout',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const LoginRoute = LoginRouteImport.update({
   id: '/login',
   path: '/login',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const LayoutRoute = LayoutRouteImport.update({
-  id: '/_layout',
   getParentRoute: () => rootRouteImport,
 } as any)
 const LayoutIndexRoute = LayoutIndexRouteImport.update({
@@ -32,9 +32,9 @@ const LayoutIndexRoute = LayoutIndexRouteImport.update({
   path: '/',
   getParentRoute: () => LayoutRoute,
 } as any)
-const LayoutUsersRoute = LayoutUsersRouteImport.update({
-  id: '/users',
-  path: '/users',
+const LayoutSubscriptionsRoute = LayoutSubscriptionsRouteImport.update({
+  id: '/subscriptions',
+  path: '/subscriptions',
   getParentRoute: () => LayoutRoute,
 } as any)
 const LayoutTemplatesRoute = LayoutTemplatesRouteImport.update({
@@ -42,14 +42,9 @@ const LayoutTemplatesRoute = LayoutTemplatesRouteImport.update({
   path: '/templates',
   getParentRoute: () => LayoutRoute,
 } as any)
-const LayoutSubscriptionsRoute = LayoutSubscriptionsRouteImport.update({
-  id: '/subscriptions',
-  path: '/subscriptions',
-  getParentRoute: () => LayoutRoute,
-} as any)
-const LayoutWorkshopsCreateRoute = LayoutWorkshopsCreateRouteImport.update({
-  id: '/workshops/create',
-  path: '/workshops/create',
+const LayoutUsersRoute = LayoutUsersRouteImport.update({
+  id: '/users',
+  path: '/users',
   getParentRoute: () => LayoutRoute,
 } as any)
 const LayoutWorkshopsWorkshopIdRoute =
@@ -58,6 +53,11 @@ const LayoutWorkshopsWorkshopIdRoute =
     path: '/workshops/$workshopId',
     getParentRoute: () => LayoutRoute,
   } as any)
+const LayoutWorkshopsCreateRoute = LayoutWorkshopsCreateRouteImport.update({
+  id: '/workshops/create',
+  path: '/workshops/create',
+  getParentRoute: () => LayoutRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof LayoutIndexRoute
@@ -126,18 +126,18 @@ export interface RootRouteChildren {
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
-    '/login': {
-      id: '/login'
-      path: '/login'
-      fullPath: '/login'
-      preLoaderRoute: typeof LoginRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/_layout': {
       id: '/_layout'
       path: ''
       fullPath: '/'
       preLoaderRoute: typeof LayoutRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/login': {
+      id: '/login'
+      path: '/login'
+      fullPath: '/login'
+      preLoaderRoute: typeof LoginRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_layout/': {
@@ -147,11 +147,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LayoutIndexRouteImport
       parentRoute: typeof LayoutRoute
     }
-    '/_layout/users': {
-      id: '/_layout/users'
-      path: '/users'
-      fullPath: '/users'
-      preLoaderRoute: typeof LayoutUsersRouteImport
+    '/_layout/subscriptions': {
+      id: '/_layout/subscriptions'
+      path: '/subscriptions'
+      fullPath: '/subscriptions'
+      preLoaderRoute: typeof LayoutSubscriptionsRouteImport
       parentRoute: typeof LayoutRoute
     }
     '/_layout/templates': {
@@ -161,18 +161,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LayoutTemplatesRouteImport
       parentRoute: typeof LayoutRoute
     }
-    '/_layout/subscriptions': {
-      id: '/_layout/subscriptions'
-      path: '/subscriptions'
-      fullPath: '/subscriptions'
-      preLoaderRoute: typeof LayoutSubscriptionsRouteImport
-      parentRoute: typeof LayoutRoute
-    }
-    '/_layout/workshops/create': {
-      id: '/_layout/workshops/create'
-      path: '/workshops/create'
-      fullPath: '/workshops/create'
-      preLoaderRoute: typeof LayoutWorkshopsCreateRouteImport
+    '/_layout/users': {
+      id: '/_layout/users'
+      path: '/users'
+      fullPath: '/users'
+      preLoaderRoute: typeof LayoutUsersRouteImport
       parentRoute: typeof LayoutRoute
     }
     '/_layout/workshops/$workshopId': {
@@ -180,6 +173,13 @@ declare module '@tanstack/react-router' {
       path: '/workshops/$workshopId'
       fullPath: '/workshops/$workshopId'
       preLoaderRoute: typeof LayoutWorkshopsWorkshopIdRouteImport
+      parentRoute: typeof LayoutRoute
+    }
+    '/_layout/workshops/create': {
+      id: '/_layout/workshops/create'
+      path: '/workshops/create'
+      fullPath: '/workshops/create'
+      preLoaderRoute: typeof LayoutWorkshopsCreateRouteImport
       parentRoute: typeof LayoutRoute
     }
   }

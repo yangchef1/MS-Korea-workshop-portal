@@ -7,8 +7,9 @@ import time
 from typing import Any, Optional
 
 import httpx
-from jose import jwt, JWTError
-from jose.exceptions import ExpiredSignatureError
+import jwt
+from jwt import PyJWK
+from jwt.exceptions import ExpiredSignatureError, InvalidTokenError, PyJWKError
 
 from app.config import settings
 
@@ -71,18 +72,18 @@ class JWTValidationService:
     # ------------------------------------------------------------------
 
     def _decode_token(self, token: str, key: dict) -> dict[str, Any]:
-        """JWT를 디코딩하고 클레임을 반환한다."""
+        """JWT를 디코딩하고 클레임을 반환한다.
+
+        서명(RS256 고정), 만료(exp), 대상(aud), 발급자(iss)를 검증하며
+        세 클레임이 없는 토큰은 거부한다.
+        """
         return jwt.decode(
             token,
-            key,
+            PyJWK(key, algorithm=_JWT_ALGORITHM).key,
             algorithms=[_JWT_ALGORITHM],
             audience=self.client_id,
             issuer=self.issuer,
-            options={
-                "verify_aud": True,
-                "verify_iss": True,
-                "verify_exp": True,
-            },
+            options={"require": ["exp", "aud", "iss"]},
         )
 
     async def validate_token(self, token: str) -> Optional[dict[str, Any]]:
@@ -123,7 +124,7 @@ class JWTValidationService:
         except ExpiredSignatureError:
             logger.warning("Token has expired")
             return None
-        except JWTError as e:
+        except (InvalidTokenError, PyJWKError) as e:
             logger.warning("JWT validation error: %s", e)
             return None
         except Exception as e:

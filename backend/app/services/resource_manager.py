@@ -19,14 +19,15 @@ from typing import Any
 from azure.core.exceptions import ResourceNotFoundError
 from azure.mgmt.authorization.aio import AuthorizationManagementClient
 from azure.mgmt.authorization.models import RoleAssignmentCreateParameters
-from azure.mgmt.resource.resources.aio import ResourceManagementClient
-from azure.mgmt.compute.aio import ComputeManagementClient
-from azure.mgmt.resource.resources.models import (
+from azure.mgmt.resource.deployments.aio import DeploymentsMgmtClient
+from azure.mgmt.resource.deployments.models import (
     Deployment,
     DeploymentMode,
     DeploymentProperties,
-    ResourceGroup,
 )
+from azure.mgmt.resource.resources.aio import ResourceManagementClient
+from azure.mgmt.compute.aio import ComputeManagementClient
+from azure.mgmt.resource.resources.models import ResourceGroup
 
 from app.config import settings
 from app.services.credential import get_async_azure_credential
@@ -68,6 +69,18 @@ class ResourceManagerService:
         """특정 구독의 비동기 ResourceManagementClient를 반환한다."""
         sub_id = subscription_id or self._default_subscription_id
         return ResourceManagementClient(
+            credential=self._credential,
+            subscription_id=sub_id,
+            retry_total=settings.azure_retry_total,
+            retry_backoff_factor=settings.azure_retry_backoff_factor,
+        )
+
+    def _get_deployments_client(
+        self, subscription_id: str | None = None,
+    ) -> DeploymentsMgmtClient:
+        """특정 구독의 비동기 DeploymentsMgmtClient를 반환한다."""
+        sub_id = subscription_id or self._default_subscription_id
+        return DeploymentsMgmtClient(
             credential=self._credential,
             subscription_id=sub_id,
             retry_total=settings.azure_retry_total,
@@ -457,14 +470,14 @@ class ResourceManagerService:
             deployment_name = f"deployment-{uuid.uuid4().hex[:8]}"
 
         try:
-            resource_client = self._get_resource_client(subscription_id)
+            deployments_client = self._get_deployments_client(subscription_id)
             deployment_properties = DeploymentProperties(
                 mode=DeploymentMode.INCREMENTAL,
                 template=template,
                 parameters=parameters or {},
             )
             deployment_params = Deployment(properties=deployment_properties)
-            poller = await resource_client.deployments.begin_create_or_update(
+            poller = await deployments_client.deployments.begin_create_or_update(
                 resource_group_name=resource_group_name,
                 deployment_name=deployment_name,
                 parameters=deployment_params,

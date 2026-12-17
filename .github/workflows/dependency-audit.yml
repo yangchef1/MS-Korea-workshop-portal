@@ -1,0 +1,68 @@
+# =============================================================================
+# Dependency Audit — known vulnerabilities in Python and npm packages (SDL)
+# =============================================================================
+# Runs pip-audit for the backend and npm audit for the frontend's production
+# dependencies when dependency files change, plus a weekly run to catch newly
+# disclosed vulnerabilities. Fails when a known vulnerability is found
+# (npm: high severity or above).
+
+name: Dependency Audit
+
+on:
+  push:
+    branches: [main, dev]
+    paths:
+      - "backend/requirements.txt"
+      - "frontend/package.json"
+      - "frontend/package-lock.json"
+      - ".github/workflows/dependency-audit.yml"
+  pull_request:
+    branches: [main, dev]
+    paths:
+      - "backend/requirements.txt"
+      - "frontend/package.json"
+      - "frontend/package-lock.json"
+      - ".github/workflows/dependency-audit.yml"
+  schedule:
+    - cron: "0 18 * * 0" # Weekly, Monday 03:00 KST
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+
+jobs:
+  python:
+    name: pip-audit (backend)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Audit Python packages
+        run: |
+          pip install pip-audit
+          pip-audit -r backend/requirements.txt
+
+  npm:
+    name: npm audit (frontend)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Audit npm packages
+        run: npm audit --omit=dev --audit-level=high

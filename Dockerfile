@@ -3,7 +3,8 @@
 # =============================================================================
 # Frontend is deployed separately via Azure Static Web Apps.
 
-FROM python:3.11-slim
+# Pinned by digest for reproducible builds; Dependabot keeps the digest current.
+FROM python:3.11-slim-trixie@sha256:7032841967d07aa3353905945dc186901c89b6b319c61425f4439f677a4a8a34
 
 WORKDIR /app
 
@@ -13,9 +14,13 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     libicu-dev \
     && rm -rf /var/lib/apt/lists/*
 
-# Install Bicep standalone CLI for Bicep → ARM template compilation
-RUN curl -Lo /usr/local/bin/bicep \
-        https://github.com/Azure/bicep/releases/latest/download/bicep-linux-x64 \
+# Install Bicep standalone CLI for Bicep → ARM template compilation.
+# Pinned version with SHA-256 verification (update both values together).
+ARG BICEP_VERSION=v0.49.2
+ARG BICEP_SHA256=0ab9de90c2493f206f8281bae74f9ee2d5ed3605548dab1adf41fef185e1f7c5
+RUN curl -fsSLo /usr/local/bin/bicep \
+        https://github.com/Azure/bicep/releases/download/${BICEP_VERSION}/bicep-linux-x64 \
+    && echo "${BICEP_SHA256}  /usr/local/bin/bicep" | sha256sum -c - \
     && chmod +x /usr/local/bin/bicep \
     && bicep --version
 
